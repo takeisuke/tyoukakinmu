@@ -1,0 +1,2115 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>超過勤務（残業）申請記録アプリ</title>
+    <style>
+        :root {
+            --bg: #f1f5f9;
+            --surface: #ffffff;
+            --surface-soft: #f8fafc;
+            --border: #cbd5e1;
+            --border-light: #e2e8f0;
+            --text: #0f172a;
+            --text-muted: #475569;
+            --text-light: #64748b;
+            --primary: #1d4ed8;
+            --primary-hover: #1e40af;
+            --primary-soft: #eff6ff;
+            --primary-border: #bfdbfe;
+            --success: #0f766e;
+            --success-hover: #115e59;
+            --success-soft: #f0fdfa;
+            --danger: #dc2626;
+            --danger-hover: #b91c1c;
+            --danger-soft: #fef2f2;
+            --warning: #b45309;
+            --warning-soft: #fffbeb;
+            --warning-border: #fde68a;
+            --radius: 12px;
+            --radius-sm: 8px;
+            --shadow: 0 1px 3px rgba(15, 23, 42, 0.08), 0 1px 2px rgba(15, 23, 42, 0.04);
+            --shadow-lg: 0 10px 25px rgba(15, 23, 42, 0.14);
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Hiragino Kaku Gothic ProN", "Hiragino Sans", "Yu Gothic UI", "Meiryo", sans-serif;
+            background-color: var(--bg);
+            color: var(--text);
+            line-height: 1.5;
+            padding-bottom: 64px;
+        }
+
+        button, input, select, textarea {
+            font-family: inherit;
+        }
+
+        /* ヘッダー */
+        .app-header {
+            position: sticky;
+            top: 0;
+            z-index: 30;
+            background-color: var(--surface);
+            border-bottom: 1px solid var(--border-light);
+            box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+        }
+
+        .header-inner {
+            max-width: 1320px;
+            margin: 0 auto;
+            padding: 12px 20px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .brand-icon {
+            width: 40px;
+            height: 40px;
+            border-radius: 10px;
+            background: linear-gradient(135deg, #1d4ed8, #2563eb);
+            color: #fff;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            box-shadow: var(--shadow);
+        }
+
+        .brand-title {
+            margin: 0;
+            font-size: 1.125rem;
+            font-weight: 700;
+            color: var(--text);
+            letter-spacing: -0.01em;
+        }
+
+        .brand-sub {
+            margin: 0;
+            font-size: 0.75rem;
+            color: var(--text-light);
+        }
+
+        .clock-badge {
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+            font-size: 0.875rem;
+            font-weight: 600;
+            color: var(--text-muted);
+            background-color: var(--surface-soft);
+            border: 1px solid var(--border-light);
+            padding: 6px 12px;
+            border-radius: var(--radius-sm);
+            white-space: nowrap;
+        }
+
+        /* メインレイアウト */
+        .container {
+            max-width: 1320px;
+            margin: 0 auto;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        .top-grid {
+            display: grid;
+            grid-template-columns: 1.15fr 1fr;
+            gap: 20px;
+        }
+
+        @media (max-width: 960px) {
+            .top-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .card {
+            background-color: var(--surface);
+            border: 1px solid var(--border-light);
+            border-radius: var(--radius);
+            box-shadow: var(--shadow);
+            padding: 20px;
+        }
+
+        .card-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            margin-bottom: 14px;
+        }
+
+        .card-title {
+            margin: 0;
+            font-size: 0.95rem;
+            font-weight: 700;
+            color: var(--text);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        /* ステータスバッジ */
+        .status-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 0.75rem;
+            font-weight: 700;
+            padding: 4px 10px;
+            border-radius: 999px;
+            background-color: #f1f5f9;
+            color: var(--text-muted);
+            border: 1px solid var(--border-light);
+        }
+
+        .status-badge.active {
+            background-color: var(--primary-soft);
+            color: var(--primary);
+            border-color: var(--primary-border);
+        }
+
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background-color: #94a3b8;
+        }
+
+        .status-badge.active .status-dot {
+            background-color: var(--primary);
+            animation: blink 1.2s infinite;
+        }
+
+        @keyframes blink {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.35; }
+        }
+
+        /* タイマー表示 */
+        .timer-display {
+            background-color: var(--surface-soft);
+            border: 1px solid var(--border-light);
+            border-radius: 10px;
+            padding: 16px 18px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
+            flex-wrap: wrap;
+            margin-bottom: 16px;
+        }
+
+        .timer-label {
+            font-size: 0.75rem;
+            font-weight: 600;
+            color: var(--text-light);
+            margin-bottom: 4px;
+        }
+
+        .timer-start {
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+            font-size: 1.15rem;
+            font-weight: 700;
+            color: var(--text);
+        }
+
+        .timer-elapsed {
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+            font-size: 1.85rem;
+            font-weight: 700;
+            color: var(--primary);
+            letter-spacing: 0.04em;
+        }
+
+        .timer-actions {
+            display: grid;
+            grid-template-columns: 1fr 1fr auto;
+            gap: 10px;
+        }
+
+        @media (max-width: 560px) {
+            .timer-actions {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        /* ボタン共通 */
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            border: 1px solid transparent;
+            border-radius: var(--radius-sm);
+            padding: 9px 14px;
+            font-size: 0.875rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background-color 0.15s, border-color 0.15s, transform 0.08s, opacity 0.15s;
+            white-space: nowrap;
+        }
+
+        .btn:active:not(:disabled) {
+            transform: scale(0.98);
+        }
+
+        .btn:disabled {
+            opacity: 0.45;
+            cursor: not-allowed;
+        }
+
+        .btn-lg {
+            padding: 14px 18px;
+            font-size: 1rem;
+            font-weight: 700;
+            border-radius: 10px;
+        }
+
+        .btn-sm {
+            padding: 6px 10px;
+            font-size: 0.78rem;
+        }
+
+        .btn-primary {
+            background-color: var(--primary);
+            color: #fff;
+        }
+
+        .btn-primary:hover:not(:disabled) {
+            background-color: var(--primary-hover);
+        }
+
+        .btn-success {
+            background-color: var(--success);
+            color: #fff;
+        }
+
+        .btn-success:hover:not(:disabled) {
+            background-color: var(--success-hover);
+        }
+
+        .btn-secondary {
+            background-color: var(--surface);
+            color: var(--text-muted);
+            border-color: var(--border);
+        }
+
+        .btn-secondary:hover:not(:disabled) {
+            background-color: var(--surface-soft);
+        }
+
+        .btn-dark {
+            background-color: #1e293b;
+            color: #fff;
+        }
+
+        .btn-dark:hover:not(:disabled) {
+            background-color: #0f172a;
+        }
+
+        .btn-warning-outline {
+            background-color: var(--surface);
+            color: var(--warning);
+            border-color: #fcd34d;
+        }
+
+        .btn-warning-outline:hover:not(:disabled) {
+            background-color: var(--warning-soft);
+        }
+
+        .btn-danger-outline {
+            background-color: var(--surface);
+            color: var(--danger);
+            border-color: #fecaca;
+        }
+
+        .btn-danger-outline:hover:not(:disabled) {
+            background-color: var(--danger-soft);
+        }
+
+        .btn-danger {
+            background-color: var(--danger);
+            color: #fff;
+        }
+
+        .btn-danger:hover:not(:disabled) {
+            background-color: var(--danger-hover);
+        }
+
+        .btn-link {
+            background: transparent;
+            border: none;
+            color: var(--primary);
+            font-size: 0.75rem;
+            font-weight: 600;
+            padding: 2px 4px;
+            cursor: pointer;
+        }
+
+        .btn-link:hover {
+            text-decoration: underline;
+        }
+
+        .btn-link.danger {
+            color: var(--danger);
+        }
+
+        /* フォーム要素 */
+        .input, .textarea, .select {
+            width: 100%;
+            border: 1px solid var(--border);
+            border-radius: var(--radius-sm);
+            padding: 8px 10px;
+            font-size: 0.875rem;
+            color: var(--text);
+            background-color: var(--surface);
+            transition: border-color 0.15s, box-shadow 0.15s;
+        }
+
+        .input:focus, .textarea:focus, .select:focus {
+            outline: none;
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px rgba(29, 78, 216, 0.12);
+        }
+
+        .input:disabled, .textarea:disabled, .select:disabled {
+            background-color: #f1f5f9;
+            color: #94a3b8;
+            cursor: not-allowed;
+        }
+
+        .help-text {
+            margin: 4px 0 10px;
+            font-size: 0.75rem;
+            color: var(--text-light);
+        }
+
+        .divider {
+            height: 1px;
+            background-color: var(--border-light);
+            margin: 16px 0;
+        }
+
+        /* 申請者リスト管理（折りたたみ） */
+        .collapse-toggle {
+            width: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            background: transparent;
+            border: none;
+            padding: 2px 0;
+            font-size: 0.9rem;
+            font-weight: 700;
+            color: var(--text);
+            cursor: pointer;
+        }
+
+        .collapse-toggle:hover {
+            color: var(--primary);
+        }
+
+        .pill {
+            display: inline-flex;
+            align-items: center;
+            font-size: 0.72rem;
+            font-weight: 700;
+            padding: 2px 8px;
+            border-radius: 999px;
+            background-color: var(--primary-soft);
+            color: var(--primary);
+            border: 1px solid var(--primary-border);
+            white-space: nowrap;
+        }
+
+        .pill.limit {
+            background-color: var(--danger-soft);
+            color: var(--danger);
+            border-color: #fecaca;
+        }
+
+        .pill.neutral {
+            background-color: #f1f5f9;
+            color: var(--text-muted);
+            border-color: var(--border-light);
+        }
+
+        .applicants-panel {
+            margin-top: 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        .sub-box {
+            background-color: var(--surface-soft);
+            border: 1px solid var(--border-light);
+            border-radius: 10px;
+            padding: 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .sub-box-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            font-size: 0.78rem;
+            font-weight: 700;
+            color: var(--text-muted);
+        }
+
+        .row-flex {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        .row-nowrap {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .grow {
+            flex: 1;
+            min-width: 0;
+        }
+
+        .tag-list {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            max-height: 150px;
+            overflow-y: auto;
+            padding: 2px 0;
+            margin: 0;
+            list-style: none;
+        }
+
+        .tag {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            background-color: #eff6ff;
+            border: 1px solid #bfdbfe;
+            color: #1e3a8a;
+            font-size: 0.75rem;
+            font-weight: 600;
+            padding: 3px 8px;
+            border-radius: 6px;
+        }
+
+        .tag-remove {
+            background: transparent;
+            border: none;
+            color: #64748b;
+            font-size: 0.85rem;
+            line-height: 1;
+            padding: 0 2px;
+            cursor: pointer;
+        }
+
+        .tag-remove:hover {
+            color: var(--danger);
+        }
+
+        /* テーブルカード */
+        .table-card {
+            background-color: var(--surface);
+            border: 1px solid var(--border-light);
+            border-radius: var(--radius);
+            box-shadow: var(--shadow);
+            overflow: hidden;
+        }
+
+        .toolbar {
+            padding: 16px 20px;
+            background-color: var(--surface-soft);
+            border-bottom: 1px solid var(--border-light);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+
+        .toolbar-actions {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        .check-label {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 0.8rem;
+            color: var(--text-muted);
+            background-color: var(--surface);
+            border: 1px solid var(--border);
+            padding: 7px 10px;
+            border-radius: var(--radius-sm);
+            cursor: pointer;
+            user-select: none;
+        }
+
+        .warning-banner {
+            background-color: var(--warning-soft);
+            border-bottom: 1px solid var(--warning-border);
+            color: var(--warning);
+            padding: 10px 20px;
+            font-size: 0.78rem;
+            font-weight: 500;
+        }
+
+        .table-wrap {
+            overflow-x: auto;
+        }
+
+        table {
+            width: 100%;
+            min-width: 1080px;
+            border-collapse: collapse;
+            text-align: left;
+        }
+
+        thead th {
+            background-color: #f1f5f9;
+            color: var(--text-muted);
+            font-size: 0.76rem;
+            font-weight: 700;
+            padding: 11px 10px;
+            border-bottom: 1px solid var(--border);
+            border-right: 1px solid var(--border-light);
+            white-space: nowrap;
+        }
+
+        thead th:last-child {
+            border-right: none;
+            text-align: center;
+        }
+
+        tbody td {
+            padding: 8px;
+            border-bottom: 1px solid var(--border-light);
+            border-right: 1px solid var(--border-light);
+            vertical-align: top;
+            font-size: 0.85rem;
+        }
+
+        tbody td:last-child {
+            border-right: none;
+            text-align: center;
+        }
+
+        tbody tr:hover {
+            background-color: #f8fafc;
+        }
+
+        .cell-input, .cell-textarea {
+            width: 100%;
+            border: 1px solid transparent;
+            border-radius: 6px;
+            padding: 6px 8px;
+            font-size: 0.85rem;
+            color: var(--text);
+            background-color: transparent;
+            transition: background-color 0.15s, border-color 0.15s;
+        }
+
+        .cell-input:hover, .cell-textarea:hover {
+            background-color: #f1f5f9;
+        }
+
+        .cell-input:focus, .cell-textarea:focus {
+            outline: none;
+            background-color: #fff;
+            border-color: var(--primary);
+            box-shadow: 0 0 0 2px rgba(29, 78, 216, 0.12);
+        }
+
+        .cell-textarea {
+            resize: vertical;
+            min-height: 54px;
+            line-height: 1.4;
+        }
+
+        .applicant-cell {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .chips-wrap {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 4px;
+            max-height: 96px;
+            overflow-y: auto;
+        }
+
+        .mic-btn {
+            width: 30px;
+            height: 30px;
+            border-radius: 7px;
+            border: 1px solid var(--border);
+            background-color: var(--surface-soft);
+            color: var(--text-muted);
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            flex-shrink: 0;
+            transition: all 0.15s;
+        }
+
+        .mic-btn:hover:not(:disabled) {
+            background-color: var(--primary-soft);
+            color: var(--primary);
+            border-color: var(--primary-border);
+        }
+
+        .mic-btn:disabled {
+            opacity: 0.4;
+            cursor: not-allowed;
+        }
+
+        .mic-btn.recording {
+            background-color: var(--danger) !important;
+            color: #fff !important;
+            border-color: var(--danger) !important;
+            animation: pulse-ring 1.3s infinite;
+        }
+
+        @keyframes pulse-ring {
+            0% { box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.65); }
+            70% { box-shadow: 0 0 0 8px rgba(220, 38, 38, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(220, 38, 38, 0); }
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 48px 20px;
+            color: var(--text-light);
+        }
+
+        .empty-state strong {
+            display: block;
+            color: var(--text-muted);
+            margin-bottom: 4px;
+            font-size: 0.95rem;
+        }
+
+        /* モーダル */
+        .modal-backdrop {
+            position: fixed;
+            inset: 0;
+            z-index: 50;
+            background-color: rgba(15, 23, 42, 0.45);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+        }
+
+        .modal-box {
+            background-color: var(--surface);
+            border: 1px solid var(--border-light);
+            border-radius: var(--radius);
+            box-shadow: var(--shadow-lg);
+            max-width: 400px;
+            width: 100%;
+            padding: 22px;
+        }
+
+        .modal-title {
+            margin: 0 0 8px;
+            font-size: 1rem;
+            font-weight: 700;
+            color: var(--text);
+        }
+
+        .modal-message {
+            margin: 0 0 20px;
+            font-size: 0.875rem;
+            color: var(--text-muted);
+        }
+
+        .modal-actions {
+            display: flex;
+            justify-content: flex-end;
+            gap: 8px;
+        }
+
+        /* トースト */
+        .toast-container {
+            position: fixed;
+            right: 20px;
+            bottom: 20px;
+            z-index: 60;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            pointer-events: none;
+            max-width: calc(100vw - 40px);
+        }
+
+        .toast {
+            padding: 10px 16px;
+            border-radius: 10px;
+            font-size: 0.84rem;
+            font-weight: 600;
+            color: #fff;
+            background-color: #1e293b;
+            box-shadow: var(--shadow-lg);
+            animation: slideUp 0.2s ease;
+        }
+
+        .toast.success {
+            background-color: var(--success);
+        }
+
+        .toast.error {
+            background-color: var(--danger);
+        }
+
+        @keyframes slideUp {
+            from { opacity: 0; transform: translateY(8px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+</head>
+<body>
+
+    <header class="app-header">
+        <div class="header-inner">
+            <div class="brand">
+                <div class="brand-icon" aria-hidden="true">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="12" cy="12" r="9"></circle>
+                        <polyline points="12 7 12 12 15.5 14"></polyline>
+                    </svg>
+                </div>
+                <div>
+                    <h1 class="brand-title">超過勤務 申請記録アプリ</h1>
+                    <p class="brand-sub">開始・終了をワンクリック記録 → そのままExcelへコピペ</p>
+                </div>
+            </div>
+            <div id="currentClock" class="clock-badge">--/-- --:--:--</div>
+        </div>
+    </header>
+
+    <main class="container">
+        <div class="top-grid">
+            <!-- タイマー記録カード -->
+            <section class="card">
+                <div class="card-header">
+                    <h2 class="card-title">勤務時間の計測</h2>
+                    <span id="statusBadge" class="status-badge">
+                        <span class="status-dot"></span>
+                        <span id="statusText">待機中</span>
+                    </span>
+                </div>
+
+                <div class="timer-display">
+                    <div>
+                        <div class="timer-label">開始時刻</div>
+                        <div id="startTimeDisplay" class="timer-start">--月--日 --:--</div>
+                    </div>
+                    <div style="text-align: right;">
+                        <div class="timer-label">経過時間</div>
+                        <div id="elapsedDisplay" class="timer-elapsed">00:00:00</div>
+                    </div>
+                </div>
+
+                <div class="timer-actions">
+                    <button id="startBtn" type="button" class="btn btn-primary btn-lg">▶ 開始</button>
+                    <button id="endBtn" type="button" class="btn btn-success btn-lg" disabled>■ 終了して記録</button>
+                    <button id="resetBtn" type="button" class="btn btn-secondary btn-lg" disabled title="計測をキャンセルしてやり直す">リセット</button>
+                </div>
+            </section>
+
+            <!-- 申請責任者 & 申請者リスト管理カード -->
+            <section class="card">
+                <div>
+                    <label for="managerNameInput" class="card-title" style="margin-bottom: 4px;">申請責任者（自分の名前）</label>
+                    <p class="help-text">入力内容は自動保存され、新規記録行に自動で入ります。</p>
+                    <input id="managerNameInput" type="text" class="input" placeholder="例：山田 太郎">
+                </div>
+
+                <div class="divider"></div>
+
+                <div>
+                    <button id="toggleApplicantsBtn" type="button" class="collapse-toggle" aria-expanded="false">
+                        <span class="row-nowrap">
+                            <span>超過勤務申請者リストの管理</span>
+                            <span id="applicantCountBadge" class="pill neutral">0名</span>
+                        </span>
+                        <span id="toggleApplicantsArrow" style="font-size: 0.78rem; color: #64748b;">▼ 開く</span>
+                    </button>
+
+                    <div id="applicantsPanel" class="applicants-panel hidden">
+                        <!-- 1名ずつ追加 -->
+                        <div class="row-nowrap">
+                            <input id="newApplicantInput" type="text" class="input grow" placeholder="新しい申請者名を入力">
+                            <button id="addApplicantBtn" type="button" class="btn btn-dark">追加</button>
+                        </div>
+
+                        <!-- CSVファイル登録 -->
+                        <div class="sub-box">
+                            <div class="sub-box-head">
+                                <span>CSVファイルから一括登録</span>
+                                <button id="downloadSampleCsvBtn" type="button" class="btn-link">サンプルCSV</button>
+                            </div>
+                            <p class="help-text" style="margin: 0;">UTF-8 / Shift-JIS自動判別。1列目（空なら最初の非空列）から氏名を読み込みます。</p>
+                            <label style="display: inline-flex; align-items: center; gap: 6px; font-size: 0.78rem; color: #334155; cursor: pointer;">
+                                <input id="skipCsvHeaderCheck" type="checkbox" checked>
+                                <span>1行目をヘッダーとしてスキップ</span>
+                            </label>
+                            <div class="row-flex">
+                                <input id="applicantCsvInput" type="file" accept=".csv,text/csv" class="hidden">
+                                <button id="importCsvAppendBtn" type="button" class="btn btn-primary btn-sm grow">CSVから追加</button>
+                                <button id="importCsvReplaceBtn" type="button" class="btn btn-warning-outline btn-sm grow">CSVで置き換え</button>
+                            </div>
+                        </div>
+
+                        <!-- Excelテキストコピペ登録 -->
+                        <div class="sub-box">
+                            <div class="sub-box-head">
+                                <span>Excelなどからコピペで登録</span>
+                            </div>
+                            <textarea id="bulkApplicantInput" rows="2" class="textarea" placeholder="氏名列をコピーして貼り付け（改行・タブ・カンマ区切り対応）"></textarea>
+                            <div class="row-flex">
+                                <button id="bulkAddApplicantBtn" type="button" class="btn btn-dark btn-sm grow">一括追加</button>
+                                <button id="bulkReplaceApplicantBtn" type="button" class="btn btn-secondary btn-sm grow">置き換え</button>
+                            </div>
+                        </div>
+
+                        <!-- 登録済み一覧 -->
+                        <div>
+                            <div class="sub-box-head" style="margin-bottom: 6px;">
+                                <span>登録済み申請者</span>
+                                <button id="clearApplicantsBtn" type="button" class="btn-link danger">全削除</button>
+                            </div>
+                            <ul id="applicantsList" class="tag-list"></ul>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </div>
+
+        <!-- 記録一覧テーブル -->
+        <section class="table-card">
+            <div class="toolbar">
+                <div class="row-nowrap">
+                    <h2 class="card-title">記録一覧</h2>
+                    <span id="recordCountBadge" class="pill">0件</span>
+                </div>
+                <div class="toolbar-actions">
+                    <label class="check-label">
+                        <input id="includeHeaderCheck" type="checkbox" checked>
+                        <span>見出しを含める</span>
+                    </label>
+                    <button id="copyExcelBtn" type="button" class="btn btn-primary">Excel用にコピー</button>
+                    <button id="addRowBtn" type="button" class="btn btn-secondary">＋ 行を追加</button>
+                    <button id="exportCsvBtn" type="button" class="btn btn-secondary">CSVダウンロード</button>
+                    <button id="clearAllBtn" type="button" class="btn btn-danger-outline">記録をすべて削除</button>
+                </div>
+            </div>
+
+            <div id="speechWarning" class="warning-banner hidden">
+                お使いのブラウザは音声入力（Web Speech API）に対応していません。Google Chrome または Microsoft Edge の利用を推奨します。
+            </div>
+
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th style="width: 15%;">申請日</th>
+                            <th style="width: 11%;">申請責任者</th>
+                            <th style="width: 28%;">超過勤務申請者（複数・最大50名）</th>
+                            <th style="width: 21%;">業務内容</th>
+                            <th style="width: 19%;">超過の理由</th>
+                            <th style="width: 6%;">操作</th>
+                        </tr>
+                    </thead>
+                    <tbody id="recordsTableBody"></tbody>
+                </table>
+            </div>
+
+            <div id="emptyState" class="empty-state hidden">
+                <strong>まだ記録がありません</strong>
+                <span>上部の「開始」→「終了して記録」ボタンを押すか、「＋ 行を追加」から入力できます。</span>
+            </div>
+        </section>
+
+        <datalist id="applicantOptions"></datalist>
+    </main>
+
+    <!-- 確認モーダル -->
+    <div id="confirmModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+        <div class="modal-box">
+            <h3 class="modal-title">確認</h3>
+            <p id="confirmMessage" class="modal-message">本当に削除しますか？</p>
+            <div class="modal-actions">
+                <button id="confirmCancelBtn" type="button" class="btn btn-secondary">キャンセル</button>
+                <button id="confirmOkBtn" type="button" class="btn btn-danger">削除する</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- トースト通知 -->
+    <div id="toastContainer" class="toast-container"></div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            'use strict';
+
+            // ===== 定数 =====
+            var STORAGE_KEYS = {
+                RECORDS: 'overtime_app_records_v2',
+                MANAGER: 'overtime_app_manager_v2',
+                APPLICANTS: 'overtime_app_applicants_v2',
+                TIMER: 'overtime_app_timer_v2'
+            };
+
+            var DEFAULT_APPLICANTS = ['佐藤 花子', '鈴木 一郎', '高橋 美咲', '田中 健太'];
+            var MAX_APPLICANTS_PER_ROW = 50;
+
+            // ===== 状態 =====
+            var state = {
+                records: [],
+                managerName: '',
+                applicants: DEFAULT_APPLICANTS.slice(),
+                timerStartIso: null
+            };
+
+            var elapsedInterval = null;
+            var currentRecognition = null;
+            var activeMicBtn = null;
+            var confirmCallback = null;
+            var csvImportMode = 'append';
+
+            // ===== DOM取得 =====
+            function byId(id) {
+                return document.getElementById(id);
+            }
+
+            var el = {
+                currentClock: byId('currentClock'),
+                statusBadge: byId('statusBadge'),
+                statusText: byId('statusText'),
+                startTimeDisplay: byId('startTimeDisplay'),
+                elapsedDisplay: byId('elapsedDisplay'),
+                startBtn: byId('startBtn'),
+                endBtn: byId('endBtn'),
+                resetBtn: byId('resetBtn'),
+                managerNameInput: byId('managerNameInput'),
+                toggleApplicantsBtn: byId('toggleApplicantsBtn'),
+                toggleApplicantsArrow: byId('toggleApplicantsArrow'),
+                applicantsPanel: byId('applicantsPanel'),
+                applicantCountBadge: byId('applicantCountBadge'),
+                newApplicantInput: byId('newApplicantInput'),
+                addApplicantBtn: byId('addApplicantBtn'),
+                downloadSampleCsvBtn: byId('downloadSampleCsvBtn'),
+                skipCsvHeaderCheck: byId('skipCsvHeaderCheck'),
+                applicantCsvInput: byId('applicantCsvInput'),
+                importCsvAppendBtn: byId('importCsvAppendBtn'),
+                importCsvReplaceBtn: byId('importCsvReplaceBtn'),
+                bulkApplicantInput: byId('bulkApplicantInput'),
+                bulkAddApplicantBtn: byId('bulkAddApplicantBtn'),
+                bulkReplaceApplicantBtn: byId('bulkReplaceApplicantBtn'),
+                clearApplicantsBtn: byId('clearApplicantsBtn'),
+                applicantsList: byId('applicantsList'),
+                applicantOptions: byId('applicantOptions'),
+                recordCountBadge: byId('recordCountBadge'),
+                includeHeaderCheck: byId('includeHeaderCheck'),
+                copyExcelBtn: byId('copyExcelBtn'),
+                addRowBtn: byId('addRowBtn'),
+                exportCsvBtn: byId('exportCsvBtn'),
+                clearAllBtn: byId('clearAllBtn'),
+                recordsTableBody: byId('recordsTableBody'),
+                emptyState: byId('emptyState'),
+                speechWarning: byId('speechWarning'),
+                confirmModal: byId('confirmModal'),
+                confirmMessage: byId('confirmMessage'),
+                confirmCancelBtn: byId('confirmCancelBtn'),
+                confirmOkBtn: byId('confirmOkBtn'),
+                toastContainer: byId('toastContainer')
+            };
+
+            // ===== ユーティリティ =====
+            function pad2(num) {
+                return String(num).padStart(2, '0');
+            }
+
+            function generateId() {
+                return 'rec_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 7);
+            }
+
+            function formatApplicationDate(startDate, endDate) {
+                var m = startDate.getMonth() + 1;
+                var d = startDate.getDate();
+                var sh = startDate.getHours();
+                var sm = pad2(startDate.getMinutes());
+                var eh = endDate.getHours();
+                var em = pad2(endDate.getMinutes());
+                return m + '月' + d + '日' + sh + ':' + sm + '～' + eh + ':' + em;
+            }
+
+            function formatDisplayStartTime(date) {
+                return (date.getMonth() + 1) + '月' + date.getDate() + '日 ' + pad2(date.getHours()) + ':' + pad2(date.getMinutes());
+            }
+
+            function normalizeApplicants(val) {
+                var rawList = [];
+                if (Array.isArray(val)) {
+                    rawList = val;
+                } else if (typeof val === 'string' && val.trim() !== '') {
+                    rawList = val.split(/[、,，\r\n]+/);
+                }
+                var seen = {};
+                var result = [];
+                for (var i = 0; i < rawList.length; i++) {
+                    var name = String(rawList[i] || '').trim();
+                    if (name && !seen[name]) {
+                        seen[name] = true;
+                        result.push(name);
+                        if (result.length >= MAX_APPLICANTS_PER_ROW) break;
+                    }
+                }
+                return result;
+            }
+
+            function showToast(message, type) {
+                try {
+                    var toast = document.createElement('div');
+                    toast.className = 'toast' + (type === 'success' ? ' success' : type === 'error' ? ' error' : '');
+                    toast.textContent = message;
+                    el.toastContainer.appendChild(toast);
+                    setTimeout(function () {
+                        if (toast.parentNode) toast.parentNode.removeChild(toast);
+                    }, 3000);
+                } catch (e) {
+                    console.error('Toast error:', e);
+                }
+            }
+
+            function openConfirm(message, onOk) {
+                el.confirmMessage.textContent = message;
+                confirmCallback = onOk;
+                el.confirmModal.classList.remove('hidden');
+            }
+
+            function closeConfirm() {
+                confirmCallback = null;
+                el.confirmModal.classList.add('hidden');
+            }
+
+            // ===== localStorage 安全な読み書き =====
+            function safeGetItem(key) {
+                try {
+                    return window.localStorage.getItem(key);
+                } catch (e) {
+                    return null;
+                }
+            }
+
+            function safeSetItem(key, value) {
+                try {
+                    window.localStorage.setItem(key, value);
+                } catch (e) {
+                    console.warn('localStorage save skipped:', e);
+                }
+            }
+
+            function safeRemoveItem(key) {
+                try {
+                    window.localStorage.removeItem(key);
+                } catch (e) {
+                    console.warn('localStorage remove skipped:', e);
+                }
+            }
+
+            function loadState() {
+                try {
+                    var rawRecords = safeGetItem(STORAGE_KEYS.RECORDS);
+                    if (rawRecords) {
+                        var parsed = JSON.parse(rawRecords);
+                        if (Array.isArray(parsed)) {
+                            state.records = parsed.map(function (item) {
+                                return {
+                                    id: item && item.id ? String(item.id) : generateId(),
+                                    date: item && item.date ? String(item.date) : '',
+                                    manager: item && item.manager ? String(item.manager) : '',
+                                    applicant: normalizeApplicants(item ? item.applicant : []),
+                                    content: item && item.content ? String(item.content) : '',
+                                    reason: item && item.reason ? String(item.reason) : ''
+                                };
+                            });
+                        }
+                    }
+                } catch (e) {
+                    state.records = [];
+                }
+
+                try {
+                    var rawManager = safeGetItem(STORAGE_KEYS.MANAGER);
+                    state.managerName = rawManager ? String(rawManager) : '';
+                } catch (e) {
+                    state.managerName = '';
+                }
+
+                try {
+                    var rawApplicants = safeGetItem(STORAGE_KEYS.APPLICANTS);
+                    if (rawApplicants) {
+                        var parsedApp = JSON.parse(rawApplicants);
+                        if (Array.isArray(parsedApp)) {
+                            state.applicants = parsedApp.map(function (n) { return String(n || '').trim(); }).filter(Boolean);
+                        }
+                    }
+                } catch (e) {
+                    state.applicants = DEFAULT_APPLICANTS.slice();
+                }
+
+                try {
+                    var rawTimer = safeGetItem(STORAGE_KEYS.TIMER);
+                    if (rawTimer) {
+                        var testDate = new Date(rawTimer);
+                        state.timerStartIso = isNaN(testDate.getTime()) ? null : rawTimer;
+                    } else {
+                        state.timerStartIso = null;
+                    }
+                } catch (e) {
+                    state.timerStartIso = null;
+                }
+            }
+
+            function saveRecords() {
+                safeSetItem(STORAGE_KEYS.RECORDS, JSON.stringify(state.records));
+            }
+
+            function saveManager() {
+                safeSetItem(STORAGE_KEYS.MANAGER, state.managerName);
+            }
+
+            function saveApplicants() {
+                safeSetItem(STORAGE_KEYS.APPLICANTS, JSON.stringify(state.applicants));
+            }
+
+            function saveTimer() {
+                if (state.timerStartIso) {
+                    safeSetItem(STORAGE_KEYS.TIMER, state.timerStartIso);
+                } else {
+                    safeRemoveItem(STORAGE_KEYS.TIMER);
+                }
+            }
+
+            // ===== 時計・タイマー =====
+            function updateClock() {
+                var now = new Date();
+                el.currentClock.textContent =
+                    pad2(now.getMonth() + 1) + '/' + pad2(now.getDate()) + ' ' +
+                    pad2(now.getHours()) + ':' + pad2(now.getMinutes()) + ':' + pad2(now.getSeconds());
+            }
+
+            function updateTimerUI() {
+                if (elapsedInterval) {
+                    clearInterval(elapsedInterval);
+                    elapsedInterval = null;
+                }
+
+                if (state.timerStartIso) {
+                    var startDate = new Date(state.timerStartIso);
+                    if (isNaN(startDate.getTime())) {
+                        state.timerStartIso = null;
+                        saveTimer();
+                        updateTimerUI();
+                        return;
+                    }
+
+                    el.startTimeDisplay.textContent = formatDisplayStartTime(startDate);
+                    el.statusBadge.classList.add('active');
+                    el.statusText.textContent = '計測中';
+                    el.startBtn.disabled = true;
+                    el.endBtn.disabled = false;
+                    el.resetBtn.disabled = false;
+
+                    var tick = function () {
+                        var sec = Math.max(0, Math.floor((Date.now() - startDate.getTime()) / 1000));
+                        var h = Math.floor(sec / 3600);
+                        var m = Math.floor((sec % 3600) / 60);
+                        var s = sec % 60;
+                        el.elapsedDisplay.textContent = pad2(h) + ':' + pad2(m) + ':' + pad2(s);
+                    };
+                    tick();
+                    elapsedInterval = setInterval(tick, 1000);
+                } else {
+                    el.startTimeDisplay.textContent = '--月--日 --:--';
+                    el.elapsedDisplay.textContent = '00:00:00';
+                    el.statusBadge.classList.remove('active');
+                    el.statusText.textContent = '待機中';
+                    el.startBtn.disabled = false;
+                    el.endBtn.disabled = true;
+                    el.resetBtn.disabled = true;
+                }
+            }
+
+            function handleStart() {
+                if (state.timerStartIso) return;
+                var now = new Date();
+                state.timerStartIso = now.toISOString();
+                saveTimer();
+                updateTimerUI();
+                showToast('計測を開始しました（' + formatDisplayStartTime(now) + '）', 'info');
+            }
+
+            function handleEnd() {
+                if (!state.timerStartIso) return;
+                var startDate = new Date(state.timerStartIso);
+                var endDate = new Date();
+                var dateLabel = formatApplicationDate(startDate, endDate);
+
+                state.records.unshift({
+                    id: generateId(),
+                    date: dateLabel,
+                    manager: state.managerName || '',
+                    applicant: [],
+                    content: '',
+                    reason: ''
+                });
+                saveRecords();
+
+                state.timerStartIso = null;
+                saveTimer();
+                updateTimerUI();
+                renderRecords();
+                showToast('記録を追加しました：' + dateLabel, 'success');
+            }
+
+            function handleReset() {
+                if (!state.timerStartIso) return;
+                state.timerStartIso = null;
+                saveTimer();
+                updateTimerUI();
+                showToast('計測をリセットしました', 'info');
+            }
+
+            // ===== 申請者リスト管理 =====
+            function renderApplicants() {
+                el.applicantCountBadge.textContent = state.applicants.length + '名';
+                el.applicantsList.innerHTML = '';
+
+                state.applicants.forEach(function (name, idx) {
+                    var li = document.createElement('li');
+                    li.className = 'tag';
+
+                    var span = document.createElement('span');
+                    span.textContent = name;
+
+                    var btn = document.createElement('button');
+                    btn.type = 'button';
+                    btn.className = 'tag-remove';
+                    btn.title = name + 'を削除';
+                    btn.textContent = '×';
+                    btn.addEventListener('click', function () {
+                        state.applicants.splice(idx, 1);
+                        saveApplicants();
+                        renderApplicants();
+                        renderRecords();
+                        showToast('「' + name + '」をリストから削除しました', 'info');
+                    });
+
+                    li.appendChild(span);
+                    li.appendChild(btn);
+                    el.applicantsList.appendChild(li);
+                });
+
+                el.applicantOptions.innerHTML = '';
+                state.applicants.forEach(function (name) {
+                    var opt = document.createElement('option');
+                    opt.value = name;
+                    el.applicantOptions.appendChild(opt);
+                });
+            }
+
+            function applyApplicantNames(rawNames, mode) {
+                var seen = {};
+                var cleaned = [];
+                for (var i = 0; i < rawNames.length; i++) {
+                    var n = String(rawNames[i] || '').trim();
+                    if (n && !seen[n]) {
+                        seen[n] = true;
+                        cleaned.push(n);
+                    }
+                }
+
+                if (cleaned.length === 0) {
+                    showToast('有効な申請者名が見つかりませんでした', 'error');
+                    return;
+                }
+
+                if (mode === 'replace') {
+                    state.applicants = cleaned;
+                    saveApplicants();
+                    renderApplicants();
+                    renderRecords();
+                    showToast('申請者リストを置き換えました（' + cleaned.length + '名）', 'success');
+                } else {
+                    var exists = {};
+                    state.applicants.forEach(function (a) { exists[a] = true; });
+                    var added = 0;
+                    cleaned.forEach(function (n) {
+                        if (!exists[n]) {
+                            exists[n] = true;
+                            state.applicants.push(n);
+                            added++;
+                        }
+                    });
+                    saveApplicants();
+                    renderApplicants();
+                    renderRecords();
+                    if (added > 0) {
+                        showToast(added + '名を申請者リストに追加しました', 'success');
+                    } else {
+                        showToast('すべて登録済みの名前でした', 'info');
+                    }
+                }
+            }
+
+            function addSingleApplicant() {
+                var name = el.newApplicantInput.value.trim();
+                if (!name) return;
+                if (state.applicants.indexOf(name) !== -1) {
+                    showToast('すでに登録されている名前です', 'error');
+                    return;
+                }
+                state.applicants.push(name);
+                saveApplicants();
+                el.newApplicantInput.value = '';
+                renderApplicants();
+                renderRecords();
+                showToast('「' + name + '」を追加しました', 'success');
+            }
+
+            function parseCsvLine(line) {
+                var cells = [];
+                var current = '';
+                var inQuotes = false;
+                for (var i = 0; i < line.length; i++) {
+                    var ch = line[i];
+                    if (ch === '"') {
+                        if (inQuotes && line[i + 1] === '"') {
+                            current += '"';
+                            i++;
+                        } else {
+                            inQuotes = !inQuotes;
+                        }
+                    } else if (ch === ',' && !inQuotes) {
+                        cells.push(current);
+                        current = '';
+                    } else {
+                        current += ch;
+                    }
+                }
+                cells.push(current);
+                return cells;
+            }
+
+            function decodeCsvBuffer(buffer) {
+                try {
+                    var utf8 = new TextDecoder('utf-8', { fatal: true });
+                    return utf8.decode(buffer).replace(/^\uFEFF/, '');
+                } catch (e) {
+                    var sjis = new TextDecoder('shift-jis');
+                    return sjis.decode(buffer);
+                }
+            }
+
+            function handleApplicantCsvFile(file, mode) {
+                if (!file) return;
+                var reader = new FileReader();
+                reader.onload = function (ev) {
+                    try {
+                        var text = decodeCsvBuffer(ev.target.result);
+                        var lines = text.split(/\r\n|\r|\n/).filter(function (l) { return l.trim() !== ''; });
+                        if (lines.length === 0) {
+                            showToast('CSVファイルが空でした', 'error');
+                            return;
+                        }
+                        var startIdx = el.skipCsvHeaderCheck.checked ? 1 : 0;
+                        var names = [];
+                        for (var i = startIdx; i < lines.length; i++) {
+                            var cells = parseCsvLine(lines[i]);
+                            var first = '';
+                            for (var c = 0; c < cells.length; c++) {
+                                var trimmed = cells[c].trim();
+                                if (trimmed) {
+                                    first = trimmed;
+                                    break;
+                                }
+                            }
+                            if (first) names.push(first);
+                        }
+                        applyApplicantNames(names, mode);
+                    } catch (err) {
+                        console.error(err);
+                        showToast('CSVファイルの読み込みに失敗しました', 'error');
+                    } finally {
+                        el.applicantCsvInput.value = '';
+                    }
+                };
+                reader.onerror = function () {
+                    showToast('ファイルの読み込み中にエラーが発生しました', 'error');
+                    el.applicantCsvInput.value = '';
+                };
+                reader.readAsArrayBuffer(file);
+            }
+
+            function downloadSampleCsv() {
+                var lines = ['氏名', '佐藤 花子', '鈴木 一郎', '高橋 美咲', '田中 健太'];
+                var blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+                var url = URL.createObjectURL(blob);
+                var a = document.createElement('a');
+                a.href = url;
+                a.download = 'applicant_list_sample.csv';
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                URL.revokeObjectURL(url);
+                showToast('サンプルCSVをダウンロードしました', 'success');
+            }
+
+            // ===== 音声入力 =====
+            var SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition || null;
+
+            function startSpeech(onResult, micBtn, message) {
+                if (!SpeechRecognition) {
+                    showToast('お使いのブラウザは音声入力に対応していません', 'error');
+                    return;
+                }
+
+                if (currentRecognition) {
+                    var same = activeMicBtn === micBtn;
+                    try { currentRecognition.stop(); } catch (e) {}
+                    if (same) return;
+                }
+
+                try {
+                    var rec = new SpeechRecognition();
+                    rec.lang = 'ja-JP';
+                    rec.interimResults = false;
+                    rec.maxAlternatives = 1;
+
+                    currentRecognition = rec;
+                    activeMicBtn = micBtn;
+
+                    rec.onstart = function () {
+                        micBtn.classList.add('recording');
+                        showToast(message || '音声を認識中です…', 'info');
+                    };
+
+                    rec.onresult = function (event) {
+                        var text = (event.results && event.results[0] && event.results[0][0])
+                            ? event.results[0][0].transcript.trim().replace(/[。．\.、,]+$/g, '')
+                            : '';
+                        if (text && typeof onResult === 'function') {
+                            onResult(text);
+                        }
+                    };
+
+                    rec.onerror = function (event) {
+                        if (event.error === 'not-allowed') {
+                            showToast('マイクの使用が許可されていません', 'error');
+                        } else if (event.error !== 'aborted') {
+                            showToast('音声を認識できませんでした', 'error');
+                        }
+                    };
+
+                    rec.onend = function () {
+                        micBtn.classList.remove('recording');
+                        currentRecognition = null;
+                        activeMicBtn = null;
+                    };
+
+                    rec.start();
+                } catch (e) {
+                    micBtn.classList.remove('recording');
+                    showToast('音声入力を開始できませんでした', 'error');
+                }
+            }
+
+            function createMicIcon() {
+                return '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">' +
+                    '<path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"></path>' +
+                    '<path d="M19 10v2a7 7 0 0 1-14 0v-2"></path>' +
+                    '<line x1="12" x2="12" y1="19" y2="22"></line></svg>';
+            }
+
+            // ===== 記録テーブル =====
+            function updateRecordField(id, field, value) {
+                for (var i = 0; i < state.records.length; i++) {
+                    if (state.records[i].id === id) {
+                        state.records[i][field] = value;
+                        saveRecords();
+                        break;
+                    }
+                }
+            }
+
+            function addApplicantsToRow(recordId, rawText) {
+                var target = null;
+                for (var i = 0; i < state.records.length; i++) {
+                    if (state.records[i].id === recordId) {
+                        target = state.records[i];
+                        break;
+                    }
+                }
+                if (!target) return;
+
+                var current = normalizeApplicants(target.applicant);
+                var incoming = String(rawText || '').split(/[、,，\r\n]+/).map(function (s) { return s.trim(); }).filter(Boolean);
+                if (incoming.length === 0) return;
+
+                var added = 0;
+                var hitLimit = false;
+                var duplicates = 0;
+
+                for (var j = 0; j < incoming.length; j++) {
+                    var name = incoming[j];
+                    if (current.indexOf(name) !== -1) {
+                        duplicates++;
+                        continue;
+                    }
+                    if (current.length >= MAX_APPLICANTS_PER_ROW) {
+                        hitLimit = true;
+                        break;
+                    }
+                    current.push(name);
+                    added++;
+                }
+
+                target.applicant = current;
+                saveRecords();
+                renderRecords();
+
+                if (hitLimit) {
+                    showToast('超過勤務申請者は最大' + MAX_APPLICANTS_PER_ROW + '名までです', 'error');
+                } else if (added > 0) {
+                    showToast(added + '名を追加しました（' + current.length + ' / ' + MAX_APPLICANTS_PER_ROW + '名）', 'success');
+                } else if (duplicates > 0) {
+                    showToast('既に追加済みの名前です', 'info');
+                }
+            }
+
+            function removeApplicantFromRow(recordId, name) {
+                for (var i = 0; i < state.records.length; i++) {
+                    if (state.records[i].id === recordId) {
+                        state.records[i].applicant = normalizeApplicants(state.records[i].applicant).filter(function (n) {
+                            return n !== name;
+                        });
+                        saveRecords();
+                        renderRecords();
+                        break;
+                    }
+                }
+            }
+
+            function renderRecords() {
+                el.recordCountBadge.textContent = state.records.length + '件';
+                el.recordsTableBody.innerHTML = '';
+
+                if (state.records.length === 0) {
+                    el.emptyState.classList.remove('hidden');
+                    return;
+                }
+                el.emptyState.classList.add('hidden');
+
+                state.records.forEach(function (rec) {
+                    var tr = document.createElement('tr');
+
+                    // 1. 申請日
+                    var tdDate = document.createElement('td');
+                    var inputDate = document.createElement('input');
+                    inputDate.type = 'text';
+                    inputDate.className = 'cell-input';
+                    inputDate.style.fontWeight = '600';
+                    inputDate.value = rec.date || '';
+                    inputDate.placeholder = '例: 12月2日18:45～19:45';
+                    inputDate.addEventListener('input', function (e) {
+                        updateRecordField(rec.id, 'date', e.target.value);
+                    });
+                    tdDate.appendChild(inputDate);
+
+                    // 2. 申請責任者
+                    var tdManager = document.createElement('td');
+                    var inputManager = document.createElement('input');
+                    inputManager.type = 'text';
+                    inputManager.className = 'cell-input';
+                    inputManager.value = rec.manager || '';
+                    inputManager.placeholder = '申請責任者';
+                    inputManager.addEventListener('input', function (e) {
+                        updateRecordField(rec.id, 'manager', e.target.value);
+                    });
+                    tdManager.appendChild(inputManager);
+
+                    // 3. 超過勤務申請者（複数・最大50名）
+                    var selected = normalizeApplicants(rec.applicant);
+                    var isLimit = selected.length >= MAX_APPLICANTS_PER_ROW;
+
+                    var tdApplicant = document.createElement('td');
+                    var appWrap = document.createElement('div');
+                    appWrap.className = 'applicant-cell';
+
+                    var topRow = document.createElement('div');
+                    topRow.className = 'row-nowrap';
+
+                    var countPill = document.createElement('span');
+                    countPill.className = 'pill' + (isLimit ? ' limit' : '');
+                    countPill.textContent = selected.length + ' / ' + MAX_APPLICANTS_PER_ROW + '名';
+
+                    var select = document.createElement('select');
+                    select.className = 'select grow';
+                    select.style.padding = '5px 8px';
+                    select.style.fontSize = '0.78rem';
+                    select.disabled = isLimit;
+
+                    var ph = document.createElement('option');
+                    ph.value = '';
+                    ph.textContent = isLimit ? '上限(50名)に達しました' : 'リストから選択して追加…';
+                    select.appendChild(ph);
+
+                    state.applicants.forEach(function (name) {
+                        var opt = document.createElement('option');
+                        opt.value = name;
+                        var already = selected.indexOf(name) !== -1;
+                        opt.textContent = already ? name + '（追加済）' : name;
+                        opt.disabled = already;
+                        select.appendChild(opt);
+                    });
+
+                    select.addEventListener('change', function (e) {
+                        if (e.target.value) {
+                            addApplicantsToRow(rec.id, e.target.value);
+                        }
+                    });
+
+                    topRow.appendChild(countPill);
+                    topRow.appendChild(select);
+
+                    var inputRow = document.createElement('div');
+                    inputRow.className = 'row-nowrap';
+
+                    var inputApp = document.createElement('input');
+                    inputApp.type = 'text';
+                    inputApp.setAttribute('list', 'applicantOptions');
+                    inputApp.className = 'input grow';
+                    inputApp.style.padding = '5px 8px';
+                    inputApp.style.fontSize = '0.78rem';
+                    inputApp.placeholder = isLimit ? '上限50名です' : '直接入力（、や,で複数可）';
+                    inputApp.disabled = isLimit;
+
+                    var addAppBtn = document.createElement('button');
+                    addAppBtn.type = 'button';
+                    addAppBtn.className = 'btn btn-dark btn-sm';
+                    addAppBtn.textContent = '追加';
+                    addAppBtn.disabled = isLimit;
+                    addAppBtn.addEventListener('click', function () {
+                        if (inputApp.value.trim()) addApplicantsToRow(rec.id, inputApp.value);
+                    });
+
+                    inputApp.addEventListener('keydown', function (e) {
+                        if (e.key === 'Enter') {
+                            e.preventDefault();
+                            if (inputApp.value.trim()) addApplicantsToRow(rec.id, inputApp.value);
+                        }
+                    });
+
+                    var appMicBtn = document.createElement('button');
+                    appMicBtn.type = 'button';
+                    appMicBtn.className = 'mic-btn';
+                    appMicBtn.title = '音声で申請者名を追加';
+                    appMicBtn.disabled = isLimit;
+                    appMicBtn.innerHTML = createMicIcon();
+                    appMicBtn.addEventListener('click', function () {
+                        startSpeech(function (text) {
+                            addApplicantsToRow(rec.id, text);
+                        }, appMicBtn, '音声を認識中です… 申請者のお名前をお話しください');
+                    });
+
+                    inputRow.appendChild(inputApp);
+                    inputRow.appendChild(addAppBtn);
+                    inputRow.appendChild(appMicBtn);
+
+                    appWrap.appendChild(topRow);
+                    appWrap.appendChild(inputRow);
+
+                    if (selected.length > 0) {
+                        var chips = document.createElement('div');
+                        chips.className = 'chips-wrap';
+                        selected.forEach(function (name) {
+                            var chip = document.createElement('span');
+                            chip.className = 'tag';
+                            chip.style.fontSize = '0.72rem';
+                            chip.style.padding = '2px 7px';
+
+                            var s = document.createElement('span');
+                            s.textContent = name;
+
+                            var rm = document.createElement('button');
+                            rm.type = 'button';
+                            rm.className = 'tag-remove';
+                            rm.title = name + 'を削除';
+                            rm.textContent = '×';
+                            rm.addEventListener('click', function () {
+                                removeApplicantFromRow(rec.id, name);
+                            });
+
+                            chip.appendChild(s);
+                            chip.appendChild(rm);
+                            chips.appendChild(chip);
+                        });
+                        appWrap.appendChild(chips);
+                    }
+                    tdApplicant.appendChild(appWrap);
+
+                    // 4. 業務内容
+                    var tdContent = document.createElement('td');
+                    var contentRow = document.createElement('div');
+                    contentRow.className = 'row-nowrap';
+                    contentRow.style.alignItems = 'flex-start';
+
+                    var taContent = document.createElement('textarea');
+                    taContent.className = 'cell-textarea grow';
+                    taContent.value = rec.content || '';
+                    taContent.placeholder = '業務内容を入力';
+                    taContent.addEventListener('input', function (e) {
+                        updateRecordField(rec.id, 'content', e.target.value);
+                    });
+
+                    var contentMic = document.createElement('button');
+                    contentMic.type = 'button';
+                    contentMic.className = 'mic-btn';
+                    contentMic.style.marginTop = '4px';
+                    contentMic.title = '音声で業務内容を追記';
+                    contentMic.innerHTML = createMicIcon();
+                    contentMic.addEventListener('click', function () {
+                        startSpeech(function (text) {
+                            var prev = taContent.value.trim();
+                            var next = prev ? prev + ' ' + text : text;
+                            taContent.value = next;
+                            updateRecordField(rec.id, 'content', next);
+                            showToast('業務内容に追記しました', 'success');
+                        }, contentMic, '音声を認識中です… 業務内容をお話しください');
+                    });
+
+                    contentRow.appendChild(taContent);
+                    contentRow.appendChild(contentMic);
+                    tdContent.appendChild(contentRow);
+
+                    // 5. 超過の理由
+                    var tdReason = document.createElement('td');
+                    var reasonRow = document.createElement('div');
+                    reasonRow.className = 'row-nowrap';
+                    reasonRow.style.alignItems = 'flex-start';
+
+                    var taReason = document.createElement('textarea');
+                    taReason.className = 'cell-textarea grow';
+                    taReason.value = rec.reason || '';
+                    taReason.placeholder = '超過の理由を入力';
+                    taReason.addEventListener('input', function (e) {
+                        updateRecordField(rec.id, 'reason', e.target.value);
+                    });
+
+                    var reasonMic = document.createElement('button');
+                    reasonMic.type = 'button';
+                    reasonMic.className = 'mic-btn';
+                    reasonMic.style.marginTop = '4px';
+                    reasonMic.title = '音声で超過の理由を追記';
+                    reasonMic.innerHTML = createMicIcon();
+                    reasonMic.addEventListener('click', function () {
+                        startSpeech(function (text) {
+                            var prev = taReason.value.trim();
+                            var next = prev ? prev + ' ' + text : text;
+                            taReason.value = next;
+                            updateRecordField(rec.id, 'reason', next);
+                            showToast('超過の理由に追記しました', 'success');
+                        }, reasonMic, '音声を認識中です… 超過の理由をお話しください');
+                    });
+
+                    reasonRow.appendChild(taReason);
+                    reasonRow.appendChild(reasonMic);
+                    tdReason.appendChild(reasonRow);
+
+                    // 6. 操作（削除）
+                    var tdAction = document.createElement('td');
+                    var delBtn = document.createElement('button');
+                    delBtn.type = 'button';
+                    delBtn.className = 'btn btn-danger-outline btn-sm';
+                    delBtn.textContent = '削除';
+                    delBtn.addEventListener('click', function () {
+                        state.records = state.records.filter(function (r) { return r.id !== rec.id; });
+                        saveRecords();
+                        renderRecords();
+                        showToast('1行削除しました', 'info');
+                    });
+                    tdAction.appendChild(delBtn);
+
+                    tr.appendChild(tdDate);
+                    tr.appendChild(tdManager);
+                    tr.appendChild(tdApplicant);
+                    tr.appendChild(tdContent);
+                    tr.appendChild(tdReason);
+                    tr.appendChild(tdAction);
+
+                    el.recordsTableBody.appendChild(tr);
+                });
+            }
+
+            // ===== Excelコピー & CSV出力 =====
+            function sanitizeTsv(val) {
+                return String(val || '').replace(/\t/g, ' ').replace(/\r?\n/g, ' ');
+            }
+
+            function fallbackCopyText(text) {
+                var ta = document.createElement('textarea');
+                ta.value = text;
+                ta.style.position = 'fixed';
+                ta.style.left = '-9999px';
+                ta.style.top = '0';
+                document.body.appendChild(ta);
+                ta.focus();
+                ta.select();
+                var ok = false;
+                try {
+                    ok = document.execCommand('copy');
+                } catch (e) {
+                    ok = false;
+                }
+                document.body.removeChild(ta);
+                return ok;
+            }
+
+            function copyForExcel() {
+                if (state.records.length === 0) {
+                    showToast('コピーするデータがありません', 'error');
+                    return;
+                }
+
+                var lines = [];
+                if (el.includeHeaderCheck.checked) {
+                    lines.push(['申請日', '申請責任者', '超過勤務申請者', '業務内容', '超過の理由'].join('\t'));
+                }
+                state.records.forEach(function (rec) {
+                    lines.push([
+                        sanitizeTsv(rec.date),
+                        sanitizeTsv(rec.manager),
+                        sanitizeTsv(normalizeApplicants(rec.applicant).join('、')),
+                        sanitizeTsv(rec.content),
+                        sanitizeTsv(rec.reason)
+                    ].join('\t'));
+                });
+                var tsv = lines.join('\n');
+
+                if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+                    navigator.clipboard.writeText(tsv).then(function () {
+                        showToast('Excel用にコピーしました（' + state.records.length + '件）', 'success');
+                    }).catch(function () {
+                        if (fallbackCopyText(tsv)) {
+                            showToast('Excel用にコピーしました（' + state.records.length + '件）', 'success');
+                        } else {
+                            showToast('コピーに失敗しました', 'error');
+                        }
+                    });
+                } else {
+                    if (fallbackCopyText(tsv)) {
+                        showToast('Excel用にコピーしました（' + state.records.length + '件）', 'success');
+                    } else {
+                        showToast('コピーに失敗しました', 'error');
+                    }
+                }
+            }
+
+            function escapeCsv(val) {
+                var s = String(val || '');
+                if (s.indexOf('"') !== -1 || s.indexOf(',') !== -1 || s.indexOf('\n') !== -1 || s.indexOf('\r') !== -1) {
+                    return '"' + s.replace(/"/g, '""') + '"';
+                }
+                return s;
+            }
+
+            function exportCsv() {
+                if (state.records.length === 0) {
+                    showToast('出力するデータがありません', 'error');
+                    return;
+                }
+                var rows = [['申請日', '申請責任者', '超過勤務申請者', '業務内容', '超過の理由'].map(escapeCsv).join(',')];
+                state.records.forEach(function (rec) {
+                    rows.push([
+                        escapeCsv(rec.date),
+                        escapeCsv(rec.manager),
+                        escapeCsv(normalizeApplicants(rec.applicant).join('、')),
+                        escapeCsv(rec.content),
+                        escapeCsv(rec.reason)
+                    ].join(','));
+                });
+
+                var blob = new Blob(['\uFEFF' + rows.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+                var url = URL.createObjectURL(blob);
+                var a = document.createElement('a');
+                var now = new Date();
+                var ymd = now.getFullYear() + pad2(now.getMonth() + 1) + pad2(now.getDate());
+                a.href = url;
+                a.download = '超過勤務申請記録_' + ymd + '.csv';
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                URL.revokeObjectURL(url);
+                showToast('CSVをダウンロードしました', 'success');
+            }
+
+            // ===== 初期化・イベント登録 =====
+            loadState();
+            el.managerNameInput.value = state.managerName;
+
+            if (!SpeechRecognition) {
+                el.speechWarning.classList.remove('hidden');
+            }
+
+            updateClock();
+            setInterval(updateClock, 1000);
+            updateTimerUI();
+            renderApplicants();
+            renderRecords();
+
+            el.startBtn.addEventListener('click', handleStart);
+            el.endBtn.addEventListener('click', handleEnd);
+            el.resetBtn.addEventListener('click', handleReset);
+
+            el.managerNameInput.addEventListener('input', function (e) {
+                state.managerName = e.target.value;
+                saveManager();
+            });
+
+            el.toggleApplicantsBtn.addEventListener('click', function () {
+                var hidden = el.applicantsPanel.classList.toggle('hidden');
+                el.toggleApplicantsBtn.setAttribute('aria-expanded', hidden ? 'false' : 'true');
+                el.toggleApplicantsArrow.textContent = hidden ? '▼ 開く' : '▲ 閉じる';
+            });
+
+            el.addApplicantBtn.addEventListener('click', addSingleApplicant);
+            el.newApplicantInput.addEventListener('keydown', function (e) {
+                if (e.key === 'Enter') {
+                    e.preventDefault();
+                    addSingleApplicant();
+                }
+            });
+
+            el.downloadSampleCsvBtn.addEventListener('click', downloadSampleCsv);
+            el.importCsvAppendBtn.addEventListener('click', function () {
+                csvImportMode = 'append';
+                el.applicantCsvInput.click();
+            });
+            el.importCsvReplaceBtn.addEventListener('click', function () {
+                csvImportMode = 'replace';
+                el.applicantCsvInput.click();
+            });
+            el.applicantCsvInput.addEventListener('change', function (e) {
+                var file = e.target.files && e.target.files[0];
+                if (file) handleApplicantCsvFile(file, csvImportMode);
+            });
+
+            el.bulkAddApplicantBtn.addEventListener('click', function () {
+                var text = el.bulkApplicantInput.value || '';
+                applyApplicantNames(text.split(/[\r\n\t,]+/), 'append');
+                if (text.trim()) el.bulkApplicantInput.value = '';
+            });
+            el.bulkReplaceApplicantBtn.addEventListener('click', function () {
+                var text = el.bulkApplicantInput.value || '';
+                applyApplicantNames(text.split(/[\r\n\t,]+/), 'replace');
+                if (text.trim()) el.bulkApplicantInput.value = '';
+            });
+
+            el.clearApplicantsBtn.addEventListener('click', function () {
+                if (state.applicants.length === 0) {
+                    showToast('削除する申請者がありません', 'info');
+                    return;
+                }
+                openConfirm('登録済みの申請者リスト全 ' + state.applicants.length + ' 名を削除します。よろしいですか？', function () {
+                    state.applicants = [];
+                    saveApplicants();
+                    renderApplicants();
+                    renderRecords();
+                    showToast('申請者リストを全削除しました', 'info');
+                });
+            });
+
+            el.copyExcelBtn.addEventListener('click', copyForExcel);
+            el.exportCsvBtn.addEventListener('click', exportCsv);
+
+            el.addRowBtn.addEventListener('click', function () {
+                var now = new Date();
+                var label = formatApplicationDate(now, now);
+                state.records.unshift({
+                    id: generateId(),
+                    date: label,
+                    manager: state.managerName || '',
+                    applicant: [],
+                    content: '',
+                    reason: ''
+                });
+                saveRecords();
+                renderRecords();
+                showToast('新しい行を追加しました', 'info');
+            });
+
+            el.clearAllBtn.addEventListener('click', function () {
+                if (state.records.length === 0) {
+                    showToast('削除する記録がありません', 'info');
+                    return;
+                }
+                openConfirm('記録一覧の全 ' + state.records.length + ' 件を削除します。この操作は元に戻せません。よろしいですか？', function () {
+                    state.records = [];
+                    saveRecords();
+                    renderRecords();
+                    showToast('すべての記録を削除しました', 'info');
+                });
+            });
+
+            el.confirmCancelBtn.addEventListener('click', closeConfirm);
+            el.confirmOkBtn.addEventListener('click', function () {
+                if (typeof confirmCallback === 'function') confirmCallback();
+                closeConfirm();
+            });
+            el.confirmModal.addEventListener('click', function (e) {
+                if (e.target === el.confirmModal) closeConfirm();
+            });
+        });
+    </script>
+</body>
+</html>
